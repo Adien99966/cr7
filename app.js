@@ -26,6 +26,7 @@ const categories = {
   club:'俱乐部赛事',national:'国家队赛事',penalty:'点球',open:'运动战（有标注）',
   header:'头球（有标注）',unknown:'进球方式未注明', ...tournaments
 };
+const isCollection = g => g.video?.kind === '进球合集（未定位）';
 const technique = g => ({penal:'点球',juego:'运动战'}[g.play]);
 const bodyPart = g => ({cabeza:'头球','pie-derecho':'右脚','pie-izquierdo':'左脚'}[g.body]);
 const opponent = g => opponentNames[g.opp] || g.opp;
@@ -51,6 +52,8 @@ function filterGoals(rows, filters) {
     if (filters.state === 'played' && !g.date) return false;
     if (filters.state === 'future' && g.date) return false;
     if (filters.state === 'video' && !g.video) return false;
+    if (filters.state === 'collection' && !isCollection(g)) return false;
+    if (filters.state === 'matched' && (!g.video || isCollection(g))) return false;
     if (filters.state === 'missing' && (!g.date || g.video)) return false;
     if (number) return g.n === Number(number[1]);
     const haystack = [g.date,teams[g.team],g.team?.replaceAll('-',' '),g.opp,g.alias,opponent(g),
@@ -71,10 +74,11 @@ function initialize(goals) {
   }
   const rows = archiveRows(goals);
   const videoCount = goals.filter(g=>g.video).length;
+  const collectionCount = goals.filter(isCollection).length;
   get('total').textContent = goals.length;
   get('meter').value = goals.length;
   get('remaining').textContent = '截至 '+goals.at(-1).date+' · '+(goals.length>=1000?'已达成千球':'距离目标 '+(1000-goals.length)+' 球');
-  get('coverage').textContent = goals.length+' 条已收录 · '+videoCount+' 球有视频链接';
+  get('coverage').textContent = goals.length+' 条已收录 · '+videoCount+' 球有视频链接（'+collectionCount+' 球为未定位合集）';
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -92,7 +96,7 @@ function initialize(goals) {
     const row = el('article',null,'row');
     const badge = '#'+String(g.n).padStart(3,'0');
     const thumb = g.video ? external(g.video.url,badge,'thumb') : el('div',badge,'thumb');
-    thumb.append(el('small',g.video?'▶ 视频':g.date?'进球档案':'待更新'));
+    thumb.append(el('small',g.video?(isCollection(g)?'▶ 合集':'▶ 视频'):g.date?'进球档案':'待更新'));
     if (g.video) thumb.setAttribute('aria-label','第 '+g.n+' 球 · '+g.video.publisher+' · '+g.video.kind);
     const info = el('div');
     if (!g.date) {
@@ -105,6 +109,7 @@ function initialize(goals) {
       if (g.disputed) info.append(el('p','归属有争议：沙特职业联赛计入，Opta 记作乌龙球。'));
       if (g.video) info.append(external(g.video.url,'观看'+g.video.kind+' ↗ · '+g.video.publisher,'watch'));
       else info.append(el('p','暂无核实视频'));
+      if (isCollection(g)) info.append(el('p','此球收录于合集，具体时间点待核实。'));
       const sources = el('details');
       sources.append(el('summary','比赛数据来源'));
       const links = el('ul');

@@ -27,8 +27,13 @@ test('supports Chinese and Latin text, goal numbers, date and combined filters',
 test('reserves 992–1000 and separates verified link targets from missing videos',()=>{
   assert.deepEqual(select({state:'future',order:'asc'}).map(g=>g.n),[992,993,994,995,996,997,998,999,1000]);
   const videos = select({state:'video'});
-  assert.equal(videos.length,20);
-  assert.equal(select({state:'missing'}).length,971);
+  const collections = select({state:'collection'});
+  const matched = select({state:'matched'});
+  assert.equal(videos.length, collections.length + matched.length);
+  assert.equal(videos.length + select({state:'missing'}).length, 991);
+  assert.ok(videos.length >= 863);
+  assert.ok(collections.some(g=>g.team==='real-madrid'));
+  assert.ok(matched.some(g=>g.n===900));
   for(const {video} of videos) {
     const url=new URL(video.url);
     assert.equal(url.protocol,'https:');
